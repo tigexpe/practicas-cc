@@ -306,14 +306,25 @@ Estas comprobaciones se hicieron a mano, fuera de los tests automáticos. No se 
 
 [ci.yml](.github/workflows/ci.yml) se ejecuta en push y pull request a `main` o `master`:
 
-1. **test:** un trabajo por servicio, con PostgreSQL como servicio auxiliar. Instala dependencias, ejecuta ruff y lanza pytest.
+1. **test:** un trabajo por servicio, con PostgreSQL como servicio auxiliar. Instala dependencias, ejecuta ruff, revisa el Dockerfile con hadolint y lanza pytest.
 2. **publish:** solo en push y si pasan todos los tests. Construye y publica las cuatro imágenes etiquetadas con el SHA del commit.
 
 ```text
 ghcr.io/tigexpe/practicas-cc/<servicio>:<sha>
 ```
 
-La [primera ejecución](https://github.com/tigexpe/practicas-cc/actions/runs/45494561185), del commit `fbcf4de`, terminó en verde en 1 min 31 s: 4 trabajos de test y 4 de publicación.
+La [primera ejecución](https://github.com/tigexpe/practicas-cc/actions/runs/45494561185), del commit `fbcf4de`, terminó en verde en 1 min 31 s: 4 trabajos de test y 4 de publicación. El paso de hadolint se añadió después.
+
+### 11.1 Estrategia de ramas
+
+Los hitos 1 y 2 se desarrollaron con commits directos sobre `master`. A partir de ahora se adopta este flujo:
+
+1. `master` es la rama principal y debe mantenerse siempre desplegable.
+2. Cada cambio se hace en una rama corta creada desde `master`: `feat/...`, `fix/...`, `docs/...` o `refactor/...`.
+3. La rama se integra mediante un pull request, con la plantilla del repositorio y la historia de usuario enlazada.
+4. Solo se fusiona con el CI en verde, y después se borra la rama.
+
+Los commits siguen la convención semántica (`feat:`, `fix:`, `docs:`, `refactor:`). Las historias nuevas se crean con la plantilla `user_story.md`.
 
 ## 12. Puesta en marcha
 
@@ -394,7 +405,10 @@ docker stop cloudlink-test
 
 ```text
 .
-├── .github/workflows/ci.yml
+├── .github/
+│   ├── ISSUE_TEMPLATE/user_story.md
+│   ├── PULL_REQUEST_TEMPLATE.md
+│   └── workflows/ci.yml
 ├── docker-compose.yml
 ├── .env.example
 ├── infra/postgres/init.sql

@@ -41,6 +41,8 @@ jobs:
         run: pip install -r services/${{ matrix.service }}/requirements.txt -r requirements-dev.txt
       - name: Lint
         run: ruff check services
+      - name: Lint del Dockerfile
+        run: docker run --rm -i hadolint/hadolint:v2.15.1 < services/${{ matrix.service }}/Dockerfile
       - name: Tests
         working-directory: services/${{ matrix.service }}
         run: python -m pytest tests -v
