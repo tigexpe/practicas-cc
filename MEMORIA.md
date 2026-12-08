@@ -35,7 +35,25 @@ El sistema completo se levanta con un comando de Docker Compose. Cada push a la 
 
 ## 2. Objetivos y requisitos
 
-### 2.1 Historias de usuario
+### 2.1 Problema de negocio
+
+Las direcciones web largas son difíciles de compartir en mensajes con límite de caracteres, en material impreso, en presentaciones o en códigos QR, y no dicen nada sobre cuánto se utilizan. Quien publica un enlace en una campaña, una charla o un cartel necesita una dirección corta y fácil de recordar, y saber cuántas personas la visitan y desde dónde llegan.
+
+CloudLink cubre esa necesidad como servicio en la nube: crear un enlace no requiere instalar nada, la redirección debe responder rápido a cualquier visitante y la medición de visitas forma parte del producto.
+
+El caso justifica una arquitectura en la nube porque la carga es muy desigual. Crear un enlace es una operación poco frecuente, mientras que un enlace difundido puede recibir muchas visitas en poco tiempo. Por eso la redirección se separa en su propio servicio, que puede escalar de forma independiente, y el registro de visitas se desacopla para no ralentizarla.
+
+**Casos de uso principales**
+
+| Caso de uso | Actor | Descripción |
+|---|---|---|
+| Acortar una dirección | Usuario | Envía una URL larga y obtiene un enlace corto, con código aleatorio o alias elegido. |
+| Visitar un enlace | Visitante | Abre el enlace corto y llega a la dirección original. |
+| Consultar estadísticas | Usuario | Consulta las visitas de un enlace: total, evolución por día y sitios de procedencia. |
+| Gestionar enlaces | Usuario | Lista los enlaces existentes y elimina los que ya no necesita. |
+| Vigilar el servicio | Operador | Comprueba el estado de todos los microservicios desde un único punto. |
+
+### 2.2 Historias de usuario
 
 | ID | Historia | Hito | Implementación |
 |---|---|---|---|
@@ -49,7 +67,7 @@ El sistema completo se levanta con un comando de Docker Compose. Cada push a la 
 | US-08 | Contenerización reproducible | 2 | Dockerfiles multietapa, Compose, volúmenes y healthchecks |
 | US-09 | Integración continua | 2 | GitHub Actions: lint, tests y publicación en GHCR |
 
-### 2.2 Requisitos no funcionales
+### 2.3 Requisitos no funcionales
 
 - **Disponibilidad de la redirección:** un fallo al registrar el clic no impide redirigir.
 - **Escalabilidad:** redirect no guarda estado propio cuando usa Redis y admite varias réplicas.
@@ -244,6 +262,17 @@ Los cuatro Dockerfiles comparten una construcción multietapa:
 2. **runtime:** parte de una imagen limpia, crea el usuario `app` (uid 10001), copia solo las dependencias y `app/`, y ejecuta Uvicorn como ese usuario.
 
 Los `.dockerignore` excluyen cachés, bases de datos locales, entornos virtuales y tests.
+
+**Elección de la imagen base.** Se usa `python:3.12-slim` en las dos etapas:
+
+- **Tamaño:** es la variante reducida de la imagen oficial de Python, sin compiladores ni herramientas de desarrollo. Ocupa 179 MB en disco, frente a la variante completa, varias veces mayor.
+- **Compatibilidad:** se basa en Debian con glibc, la biblioteca para la que se publican los paquetes precompilados de Python. Las dependencias del proyecto se instalan sin compilar nada. La alternativa Alpine es más pequeña, pero usa musl y puede obligar a compilar paquetes o causar diferencias de comportamiento.
+- **Mantenimiento:** es una imagen oficial con actualizaciones de seguridad periódicas, y fijar la versión 3.12 hace que las construcciones sean reproducibles.
+- **Coherencia:** el CI ejecuta los tests con la misma versión de Python que las imágenes.
+
+Las imágenes *distroless* serían todavía más pequeñas, pero no incluyen intérprete de comandos, lo que complica la depuración y los healthchecks.
+
+**Caché de capas.** Cada Dockerfile copia `requirements.txt` e instala las dependencias antes de copiar el código. Así, un cambio solo en el código reutiliza la capa de dependencias y la construcción es mucho más rápida.
 
 | Imagen | Tamaño en disco | Contenido comprimido |
 |---|---|---|
