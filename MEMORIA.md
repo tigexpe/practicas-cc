@@ -7,7 +7,7 @@
 | **Autoría** | Daniel Barea |
 | **Fecha** | 24/11/2026 |
 | **Repositorio** | https://github.com/tigexpe/practicas-cc |
-| **Alcance** | Hitos 1 (aplicación) y 2 (contenedores e integración continua) |
+| **Alcance** | Hitos 1 (aplicación), 2 (contenedores e integración continua) y 3 (infraestructura como código) |
 
 ## Índice
 
@@ -22,10 +22,11 @@
 9. [Configuración](#9-configuración)
 10. [Pruebas y calidad](#10-pruebas-y-calidad)
 11. [Integración continua](#11-integración-continua)
-12. [Puesta en marcha](#12-puesta-en-marcha)
-13. [Decisiones de diseño](#13-decisiones-de-diseño)
-14. [Limitaciones y trabajo futuro](#14-limitaciones-y-trabajo-futuro)
-15. [Anexo: estructura del repositorio](#15-anexo-estructura-del-repositorio)
+12. [Infraestructura como código](#12-infraestructura-como-código)
+13. [Puesta en marcha](#13-puesta-en-marcha)
+14. [Decisiones de diseño](#14-decisiones-de-diseño)
+15. [Limitaciones y trabajo futuro](#15-limitaciones-y-trabajo-futuro)
+16. [Anexo: estructura del repositorio](#16-anexo-estructura-del-repositorio)
 
 ## 1. Resumen
 
@@ -66,6 +67,7 @@ El caso justifica una arquitectura en la nube porque la carga es muy desigual. C
 | US-07 | Salud del sistema | 1 | `GET /health` agregado: 200 `ok` o 503 `degraded` |
 | US-08 | Contenerización reproducible | 2 | Dockerfiles multietapa, Compose, volúmenes y healthchecks |
 | US-09 | Integración continua | 2 | GitHub Actions: lint, tests y publicación en GHCR |
+| US-10 | Infraestructura como código | 3 | Terraform en AWS: red, servidor y disco, con estado remoto en S3 |
 
 ### 2.3 Requisitos no funcionales
 
@@ -355,7 +357,25 @@ Los hitos 1 y 2 se desarrollaron con commits directos sobre `master`. A partir d
 
 Los commits siguen la convención semántica (`feat:`, `fix:`, `docs:`, `refactor:`). Las historias nuevas se crean con la plantilla `user_story.md`.
 
-## 12. Puesta en marcha
+## 12. Infraestructura como código
+
+La infraestructura en AWS se define con Terraform en [infra/terraform](infra/terraform/README.md), dividida en tres módulos:
+
+| Módulo | Contenido |
+|---|---|
+| `network` | VPC, subred pública y privada, rutas y grupo de seguridad |
+| `compute` | Servidor Ubuntu con Docker y Compose |
+| `storage` | Disco cifrado para los datos |
+
+- **Región:** Estocolmo (`eu-north-1`), dentro de la Unión Europea.
+- **Acceso:** solo entra HTTP. El servidor se administra con AWS Session Manager, sin SSH.
+- **Estado:** remoto en S3, cifrado y con bloqueo.
+
+**Patrón *Reconciler*:** se añadió a mano una regla SSH en la consola de AWS. `terraform plan` detectó la diferencia con el código y `terraform apply` la eliminó. Al terminar, `terraform destroy` borró los 15 recursos para no generar gasto. Las trazas y capturas están en el [README de la infraestructura](infra/terraform/README.md).
+
+La aplicación aún no se despliega en ese servidor: corresponde al Hito 4.
+
+## 13. Puesta en marcha
 
 Requiere Docker con Compose. Los comandos se ejecutan desde la raíz del repositorio, en Linux o WSL.
 
@@ -398,7 +418,7 @@ done
 docker stop cloudlink-test
 ```
 
-## 13. Decisiones de diseño
+## 14. Decisiones de diseño
 
 | Decisión | Motivo | Contrapartida |
 |---|---|---|
@@ -410,7 +430,7 @@ docker stop cloudlink-test
 | Gateway propio en FastAPI | Misma tecnología y control del enrutado | Menos funciones que un proxy especializado |
 | Etiqueta por SHA | Cada imagen se puede rastrear hasta su commit | No hay etiqueta `latest` ni de versión |
 
-## 14. Limitaciones y trabajo futuro
+## 15. Limitaciones y trabajo futuro
 
 **Seguridad**
 - No hay autenticación: cualquiera con acceso puede listar y borrar todos los enlaces.
@@ -430,7 +450,7 @@ docker stop cloudlink-test
 
 **Siguientes pasos:** autenticación, migraciones con Alembic, recuperación de eventos, tests de integración, observabilidad y despliegue en la nube.
 
-## 15. Anexo: estructura del repositorio
+## 16. Anexo: estructura del repositorio
 
 ```text
 .
@@ -440,7 +460,9 @@ docker stop cloudlink-test
 │   └── workflows/ci.yml
 ├── docker-compose.yml
 ├── .env.example
-├── infra/postgres/init.sql
+├── infra/
+│   ├── postgres/init.sql
+│   └── terraform/     (bootstrap, módulos y evidencias del Hito 3)
 ├── requirements-dev.txt
 ├── ruff.toml
 ├── README.md

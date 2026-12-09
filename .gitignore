@@ -3,3 +3,14 @@ __pycache__/
 *.db
 .local-pids
 .env
+
+# Terraform: estado, planes y valores locales
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+backend.hcl
+
+# Claves de acceso descargadas de AWS
+*accessKeys*.csv
