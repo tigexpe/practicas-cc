@@ -1,0 +1,40 @@
+#!/bin/bash
+# Primer arranque: monta el disco de datos e instala Docker con Compose.
+set -euo pipefail
+
+DEVICE=/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_${volume_serial}
+
+# Terraform conecta el disco después de crear la instancia.
+for _ in $(seq 1 60); do
+  [ -e "$DEVICE" ] && break
+  sleep 5
+done
+[ -e "$DEVICE" ] || { echo "No aparece el disco de datos"; exit 1; }
+
+# Solo se formatea si está vacío, para conservar los datos existentes.
+if ! blkid "$DEVICE"; then
+  mkfs.ext4 "$DEVICE"
+fi
+mkdir -p /data
+echo "UUID=$(blkid -s UUID -o value "$DEVICE") /data ext4 defaults,nofail 0 2" >> /etc/fstab
+systemctl daemon-reload
+mount /data
+
+# Docker guarda sus volúmenes en el disco de datos y no arranca sin él.
+mkdir -p /data/docker /etc/docker /etc/systemd/system/docker.service.d
+cat > /etc/docker/daemon.json <<'EOF'
+{
+  "data-root": "/data/docker",
+  "log-driver": "json-file",
+  "log-opts": { "max-size": "10m", "max-file": "3" }
+}
+EOF
+cat > /etc/systemd/system/docker.service.d/data.conf <<'EOF'
+[Unit]
+RequiresMountsFor=/data
+EOF
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y docker.io docker-compose-v2
+systemctl enable --now docker

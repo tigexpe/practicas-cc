@@ -6,7 +6,8 @@ con PostgreSQL y Redis.
 
 [![CI](https://github.com/tigexpe/practicas-cc/actions/workflows/ci.yml/badge.svg)](https://github.com/tigexpe/practicas-cc/actions/workflows/ci.yml)
 
-**Estado:** Hitos 1 y 2 completados — aplicación, contenerización e integración continua.
+**Estado:** Hitos 1, 2 y 3 completados — aplicación, contenerización, integración continua
+e infraestructura como código ([Terraform en AWS](infra/terraform/README.md)).
 
 ## Puesta en marcha
 

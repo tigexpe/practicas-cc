@@ -1,0 +1,3 @@
+# Copia este archivo a backend.hcl y pon el bucket que muestra bootstrap.
+bucket = "cloudlink-tfstate-<ID_DE_CUENTA>"
+region = "eu-north-1"
